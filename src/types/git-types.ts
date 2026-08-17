@@ -31,6 +31,16 @@ export interface GitRepository {
   branches: GitBranch[]
 }
 
+export interface ListWorktreesOptions {
+  /**
+   * Enrich each worktree with `isClean` and `branchStatus`. Defaults to true.
+   * Set false when only the worktree list itself is needed: enrichment runs
+   * several git commands per worktree against its working directory, which is
+   * slow on large setups and can stall on network- or cloud-backed paths.
+   */
+  withStatus?: boolean
+}
+
 export interface GitCommandResult {
   success: boolean
   stdout: string
