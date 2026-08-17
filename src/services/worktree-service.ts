@@ -101,7 +101,7 @@ export class WorktreeService {
     let branchDeleted = false
 
     if (config.deleteBranchWithWorktree) {
-      const worktrees = await this.gitService.listWorktrees()
+      const worktrees = await this.gitService.listWorktrees({ withStatus: false })
       const targetWorktree = worktrees.find((wt) => wt.path === worktreePath)
       branchName = targetWorktree?.branch
     }

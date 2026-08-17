@@ -22,7 +22,8 @@ export async function runCreate(args: CliArgs, worktreeService: WorktreeService)
 
   const config = worktreeService.getConfigService().getConfig()
   const gitService = worktreeService.getGitService()
-  const repoInfo = await gitService.getRepositoryInfo()
+  // create only reads repoInfo.path, so skip the per-worktree status enrichment.
+  const repoInfo = await gitService.getRepositoryInfo({ withStatus: false })
 
   // If the source looks like a remote ref (e.g. "origin/branch"), fetch it
   // to ensure the tracking ref exists locally under refs/remotes/.

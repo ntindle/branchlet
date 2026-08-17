@@ -3,6 +3,7 @@ import type {
   GitBranch,
   GitRepository,
   GitWorktree,
+  ListWorktreesOptions,
   WorktreeCreateOptions,
   WorktreeDeleteOptions,
 } from "../types/index.js"
@@ -25,11 +26,11 @@ export class GitService {
     return await isGitRepository(this.gitRoot)
   }
 
-  async getRepositoryInfo(): Promise<GitRepository> {
+  async getRepositoryInfo(options: ListWorktreesOptions = {}): Promise<GitRepository> {
     const [currentBranch, defaultBranch, worktrees, branches] = await Promise.all([
       this.getCurrentBranch(),
       this.getDefaultBranch(),
-      this.listWorktrees(),
+      this.listWorktrees(options),
       this.listBranches(),
     ])
 
@@ -51,7 +52,8 @@ export class GitService {
     return await getDefaultBranch(this.gitRoot)
   }
 
-  async listWorktrees(): Promise<GitWorktree[]> {
+  async listWorktrees(options: ListWorktreesOptions = {}): Promise<GitWorktree[]> {
+    const { withStatus = true } = options
     const result = await executeGitCommand(["worktree", "list", "--porcelain"], this.gitRoot)
 
     if (!result.success) {
@@ -98,17 +100,31 @@ export class GitService {
       }
     }
 
-    for (const worktree of worktrees) {
-      worktree.isClean = await this.isWorktreeClean(worktree.path)
-      if (!worktree.branch) {
-        worktree.branch = "detached"
-      } else {
-        const branchStatus = await this.getBranchStatus(worktree.branch)
+    // Status enrichment costs several git invocations per worktree and touches
+    // every worktree's working directory, which is slow (and on network- or
+    // cloud-backed paths, can stall). Callers that only need the worktree list
+    // itself opt out via withStatus: false.
+    await Promise.all(
+      worktrees.map(async (worktree) => {
+        const checkedOutBranch = worktree.branch
+        if (!checkedOutBranch) {
+          worktree.branch = "detached"
+        }
+
+        if (!withStatus) {
+          worktree.isClean = true
+          return
+        }
+
+        worktree.isClean = await this.isWorktreeClean(worktree.path)
+        if (!checkedOutBranch) return
+
+        const branchStatus = await this.getBranchStatus(checkedOutBranch)
         if (branchStatus) {
           worktree.branchStatus = branchStatus
         }
-      }
-    }
+      })
+    )
 
     return worktrees
   }
@@ -303,7 +319,7 @@ export class GitService {
   }
 
   async worktreeExists(worktreePath: string): Promise<boolean> {
-    const worktrees = await this.listWorktrees()
+    const worktrees = await this.listWorktrees({ withStatus: false })
     return worktrees.some((wt) => wt.path === worktreePath)
   }
 

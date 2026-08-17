@@ -10,7 +10,9 @@ export async function runDelete(args: CliArgs, worktreeService: WorktreeService)
 
   if (!worktreePath && args.name) {
     const gitService = worktreeService.getGitService()
-    const worktrees = await gitService.listWorktrees()
+    // Resolving a name to a path needs no status; deleteWorktree checks the
+    // single target worktree's cleanliness on its own.
+    const worktrees = await gitService.listWorktrees({ withStatus: false })
     const match = worktrees.find((wt) => {
       const dirName = wt.path.split("/").pop()
       return dirName === args.name
